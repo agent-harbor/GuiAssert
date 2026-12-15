@@ -241,6 +241,19 @@ proc waitLog(path: string, atLeast: int, ms = 5000): seq[string] =
     if result.len >= atLeast or epochTime() > deadline: return
     sleep(30)
 
+proc waitLogLine(path: string, start: int, needle: string, ms = 5000): seq[string] =
+  ## The log once a line at index `start` or later contains `needle`, or as
+  ## it is after `ms`. Use it instead of `waitLog` when one action may log a
+  ## varying number of lines and the one that matters comes last: a count
+  ## can be reached by an earlier line of the same action.
+  let deadline = epochTime() + ms / 1000
+  while true:
+    result = logLines(path)
+    for i in start ..< result.len:
+      if needle in result[i]: return
+    if epochTime() > deadline: return
+    sleep(30)
+
 proc settle(path: string): seq[string] =
   ## The log once no line arrived for 300 ms.
   var last = -1
@@ -381,7 +394,11 @@ template checkEveryKey(env: StringTableRef, f: Lab, nonLayout: bool) =
       let before = logLines(f.log).len
       let r = mustRun(@["key", spelled], env)["input"]
       check r["keys"].getStr == (if canonical.runeLen == 1: canonical.toLower else: canonical)
-      let lines = waitLog(f.log, before + 1)
+      # Wait for the key's own line, not for one more line: on linux-mutter a
+      # shift-level character logs `key Shift_L` first, and a count wait can
+      # return on that line, leaving the character's line to land among the
+      # next block's lines.
+      let lines = waitLogLine(f.log, before, expectedKeyLine(canonical))
       checkpoint "key " & spelled & " -> " & $lines[before .. ^1]
       check lines.len == before + 1 or (lines.len == before + 2 and
                                         lines[before].startsWith("key Shift_L"))
