@@ -137,7 +137,8 @@ suite "video_analysis pure":
       "/tmp/out/f_%05d.png")
     check url in sample
     check "/tmp/in.mp4" notin sample
-    check "/tmp/out/f_%05d.png" in sample
+    check "file:/tmp/out/f_%05d.png" in sample
+    check "/tmp/out/f_%05d.png" notin sample
     var hasFps = false
     var hasScale = false
     for a in sample:
@@ -148,9 +149,28 @@ suite "video_analysis pure":
 
     let extract = buildExtractFrameArgv("/tmp/in.mp4", 1.5, "/tmp/frame.png")
     check "-ss" in extract
-    check "/tmp/frame.png" in extract
+    check "file:/tmp/frame.png" in extract
+    check "/tmp/frame.png" notin extract
     check url in extract
     check "/tmp/in.mp4" notin extract
+
+  test "test_build_sample_frames_argv_dash_output":
+    for name in ["-f_%05d.png", "pipe:1_%05d.png"]:
+      let argv = buildSampleFramesArgv("in.mp4", 2.0, 320, name)
+      check argv[^1] == "file:" & name
+      check name notin argv
+
+  test "test_build_extract_frame_argv_dash_output":
+    for name in ["-out.png", "pipe:1.png"]:
+      let argv = buildExtractFrameArgv("in.mp4", 1.5, name)
+      check argv[^1] == "file:" & name
+      check name notin argv
+
+  test "test_build_contact_sheet_argv_dash_output":
+    for name in ["-sheet.png", "pipe:1.png"]:
+      let argv = buildContactSheetArgv("/tmp/%05d.png", 2, 2, name)
+      check argv[^1] == "file:" & name
+      check name notin argv
 
 # ---------------------------------------------------------------------------
 # End-to-end against real ffmpeg
@@ -224,6 +244,51 @@ suite "video_analysis e2e":
         copyFile(still, tmp / name)
         check probeImageSize(name) == (64, 48)
         check decodeGray(name) == expectedGray
+    finally:
+      setCurrentDir(here)
+
+  test "test_outputs_named_like_options_or_protocols":
+    # An output file name starting with `-` or naming a protocol (`pipe:1.png`)
+    # must write that file rather than being parsed as an ffmpeg option or
+    # selecting another protocol.
+    let ffmpeg = resolveFfmpegForFixture()
+    let tmp = createTempDir("tvideo_out_names_", "")
+    defer: removeDir(tmp)
+    let fixture = tmp / "two_state.mp4"
+    generateTwoStateVideo(ffmpeg, fixture, ffmpegSupportsDrawtext(ffmpeg))
+    let seqDir = tmp / "seq"
+    createDir(seqDir)
+    extractFrameTo(fixture, 0.5, seqDir / "00001.png")
+    extractFrameTo(fixture, 2.0, seqDir / "00002.png")
+    let here = getCurrentDir()
+    setCurrentDir(tmp)
+    try:
+      for name in ["-out.png", "pipe:1.png"]:
+        extractFrameTo(fixture, 0.5, name)
+        check fileExists(tmp / name) and getFileSize(tmp / name) > 0
+        check probeImageSize(name) == (320, 240)
+      for (pat, first) in [("-f_%05d.png", "-f_00001.png"),
+                           ("pipe:1_%05d.png", "pipe:1_00001.png")]:
+        let p = startProcess(ffmpeg,
+          args = buildSampleFramesArgv(fixture, 2.0, 160, pat),
+          env = sanitizedEnvFor(ffmpeg), options = {poStdErrToStdOut})
+        let output = p.outputStream().readAll()
+        let code = p.waitForExit()
+        p.close()
+        if code != 0: checkpoint output
+        check code == 0
+        check fileExists(tmp / first) and getFileSize(tmp / first) > 0
+      for name in ["-sheet.png", "pipe:1_sheet.png"]:
+        let p = startProcess(ffmpeg,
+          args = buildContactSheetArgv(seqDir / "%05d.png", 2, 1, name),
+          env = sanitizedEnvFor(ffmpeg), options = {poStdErrToStdOut})
+        let output = p.outputStream().readAll()
+        let code = p.waitForExit()
+        p.close()
+        if code != 0: checkpoint output
+        check code == 0
+        check fileExists(tmp / name) and getFileSize(tmp / name) > 0
+        check probeImageSize(name) == (640, 240)
     finally:
       setCurrentDir(here)
 

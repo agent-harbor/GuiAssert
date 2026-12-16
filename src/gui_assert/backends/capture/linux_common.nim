@@ -40,7 +40,7 @@
 import std/[json, options, os, posix, strutils, tables, algorithm]
 
 import ../../core/[geometry, desktop_types, interfaces, contract, mp4, png, image, sha256]
-import ../../[cancel, state_store]
+import ../../[cancel, ffmpeg_tools, state_store]
 import ../../desktop_env/helpers as linux_helpers
 
 const
@@ -479,7 +479,7 @@ proc rawRgbEncoder*(ffmpeg, width, height: string, fps: float, outPath: string):
     # No B-frames: the track then needs no presentation delay, so its
     # duration and its edit list agree (what core/mp4 and ffprobe read).
     "-bf", "0", "-pix_fmt", "rgb24",
-    "-f", "mp4", outPath]
+    "-f", "mp4", ffmpegOutputUrl(outPath)]
 
 proc adoptPng*(backend, tmp, outPath: string, origin: Point, logicalWidth: int,
                source: ImageSource): ImageRef =

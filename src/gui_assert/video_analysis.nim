@@ -94,7 +94,8 @@ proc buildSampleFramesArgv*(path: string, fps: float, scaleW: int,
   ## while preserving the aspect ratio (`scale=W:-2` keeps the height even, a
   ## requirement of most encoders and harmless for raw PNG output), written to
   ## `outPattern` (e.g. `dir/f_%05d.png`). The input is
-  ## `media.ffmpegInputUrl(path)`.
+  ## `ffmpeg_tools.ffmpegInputUrl(path)` and the output is
+  ## `ffmpeg_tools.ffmpegOutputUrl(outPattern)`.
   let fpsStr = formatFloat(fps, ffDecimal, precision = 4).strip(
     leading = false, trailing = true, chars = {'0'}).strip(
     leading = false, trailing = true, chars = {'.'})
@@ -104,13 +105,14 @@ proc buildSampleFramesArgv*(path: string, fps: float, scaleW: int,
     "-y",
     "-i", ffmpegInputUrl(path),
     "-vf", "fps=" & fpsStr & ",scale=" & $scaleW & ":-2",
-    outPattern
+    ffmpegOutputUrl(outPattern)
   ]
 
 proc buildExtractFrameArgv*(path: string, t: float, outPng: string): seq[string] =
   ## ffmpeg argv extracting one full-resolution PNG at timestamp `t`. `-ss`
   ## precedes `-i` for a fast (keyframe-accurate) seek. The input is
-  ## `media.ffmpegInputUrl(path)`.
+  ## `ffmpeg_tools.ffmpegInputUrl(path)` and the output is
+  ## `ffmpeg_tools.ffmpegOutputUrl(outPng)`.
   let tStr = formatFloat(t, ffDecimal, precision = 3)
   @[
     "-hide_banner",
@@ -119,7 +121,7 @@ proc buildExtractFrameArgv*(path: string, t: float, outPng: string): seq[string]
     "-ss", tStr,
     "-i", ffmpegInputUrl(path),
     "-frames:v", "1",
-    outPng
+    ffmpegOutputUrl(outPng)
   ]
 
 # ---------------------------------------------------------------------------
@@ -861,6 +863,7 @@ proc buildContactSheetArgv*(inPattern: string, cols, rows: int,
   ## file name but the image2 sequence pattern `contactSheet` writes into a
   ## temp directory of its own, and it is passed as is: the image2 demuxer
   ## expands the `%05d` itself, so it is not put behind `ffmpegInputUrl`.
+  ## The output is `ffmpeg_tools.ffmpegOutputUrl(outPng)`.
   @[
     "-hide_banner",
     "-loglevel", "error",
@@ -869,7 +872,7 @@ proc buildContactSheetArgv*(inPattern: string, cols, rows: int,
     "-i", inPattern,
     "-vf", "tile=" & $cols & "x" & $rows,
     "-frames:v", "1",
-    outPng
+    ffmpegOutputUrl(outPng)
   ]
 
 proc contactSheet*(path: string, outPng: string, cols = 0) =

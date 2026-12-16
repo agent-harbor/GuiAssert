@@ -316,7 +316,7 @@ proc buildAvfoundationArgv*(opts: CaptureOptions, screenDeviceIndex: int):
     "-preset", "ultrafast",
     "-movflags", "+faststart",
   ]
-  result.add opts.output
+  result.add ffmpegOutputUrl(opts.output)
 
 proc buildWindowsArgv*(opts: CaptureOptions, backend: ResolvedBackend):
     seq[string] =
@@ -361,7 +361,7 @@ proc buildWindowsArgv*(opts: CaptureOptions, backend: ResolvedBackend):
     "-preset", "ultrafast",
     "-movflags", "+faststart",
   ]
-  result.add opts.output
+  result.add ffmpegOutputUrl(opts.output)
 
 proc buildX11GrabArgv*(opts: CaptureOptions, display: string): seq[string] =
   ## ffmpeg argv for a Linux X11 capture. x11grab encodes the region via
@@ -389,7 +389,7 @@ proc buildX11GrabArgv*(opts: CaptureOptions, display: string): seq[string] =
     "-preset", "ultrafast",
     "-movflags", "+faststart",
   ]
-  result.add opts.output
+  result.add ffmpegOutputUrl(opts.output)
 
 proc buildWfRecorderArgv*(opts: CaptureOptions, codec: string): seq[string] =
   ## wf-recorder argv. No `-t`: the caller drives the stop via SIGINT.

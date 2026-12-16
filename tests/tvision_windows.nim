@@ -139,6 +139,12 @@ suite "vision_windows pure":
     let black = mkImage(640, 480, 0)
     check detectWindowRectsWith(black).len == 0
 
+  test "test_build_crop_argv_dash_output":
+    for name in ["-crop.png", "pipe:1.png"]:
+      let argv = buildCropArgv("frame.png", 10, 20, 100, 80, name)
+      check argv[^1] == "file:" & name
+      check name notin argv
+
 # ---------------------------------------------------------------------------
 # A maximised window subdivided into panes
 # ---------------------------------------------------------------------------
@@ -237,6 +243,34 @@ suite "vision_windows e2e":
     check not t0.contains("BETA")
     check t1.contains("BETA")
     check not t1.contains("ALPHA")
+
+  test "test_crop_output_named_like_option_or_protocol":
+    let ffmpeg = resolveFfmpegForFixture()
+    let tmp = createTempDir("tvision_out_names_", "")
+    defer: removeDir(tmp)
+    let frame = tmp / "frame.png"
+    runFfmpeg(ffmpeg, @[
+      "-hide_banner", "-loglevel", "error", "-y",
+      "-f", "lavfi", "-i", "color=c=0x808080:s=120x80:d=1:r=1",
+      "-frames:v", "1",
+      frame
+    ])
+    let here = getCurrentDir()
+    setCurrentDir(tmp)
+    try:
+      for name in ["-crop.png", "pipe:1.png"]:
+        let p = startProcess(ffmpeg,
+          args = buildCropArgv(frame, 10, 10, 40, 30, name),
+          env = sanitizedEnvFor(ffmpeg), options = {poStdErrToStdOut})
+        let output = p.outputStream().readAll()
+        let code = p.waitForExit()
+        p.close()
+        if code != 0: checkpoint output
+        check code == 0
+        check fileExists(tmp / name) and getFileSize(tmp / name) > 0
+        check probeImageSize(name) == (40, 30)
+    finally:
+      setCurrentDir(here)
 
 # ---------------------------------------------------------------------------
 # Optional: real substrate recording, only when GUIASSERT_SUBSTRATE_MP4 is set

@@ -46,3 +46,19 @@ func ffmpegInputUrl*(path: string): string =
   ## and `vision_windows` must not acquire (their signatures are part of the
   ## frozen legacy API, `tests/tcore_shims.nim`).
   "file:" & path
+
+func ffmpegOutputUrl*(path: string): string =
+  ## The argument to give ffmpeg for the output FILE at `path`: the path behind
+  ## the `file:` protocol (https://ffmpeg.org/ffmpeg-protocols.html#file).
+  ## Given raw as ffmpeg's last positional argument, a name that starts with
+  ## `-` is parsed as an option (`Unrecognized option ...`), and a name such as
+  ## `pipe:1` or `http://…` selects another protocol instead of opening a local
+  ## file. Behind `file:`, ffmpeg strips exactly one `file:` prefix and hands
+  ## the rest to the muxer as a path relative to the current directory (when
+  ## relative). Every ffmpeg invocation in GuiAssert that writes a file passes
+  ## its output path through here.
+  ##
+  ## Deliberately not made absolute, for the same reason as `ffmpegInputUrl`:
+  ## the pure argv builders of `video_analysis`, `vision_windows` and `capture`
+  ## must not acquire `OSError` / filesystem effects (`tests/tcore_shims.nim`).
+  "file:" & path
